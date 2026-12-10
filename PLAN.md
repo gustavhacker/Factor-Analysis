@@ -55,19 +55,34 @@ Built by `src/panel.py` (`python -m src.panel`, ~10 s) → `data/processed/panel
 - Limitation: SimFin values may include later restatements (`Restated Date`), so the numbers aren't strictly as first reported. Accepted for this project.
 
 ## Phase 3: Factors (features)
+**Principle (decided 2026-12-10):** start with the **standard KPIs anyone can look up**, as on Börsdata: income statement, balance sheet and cash flow ratios. That keeps the findings directly usable when screening stocks. Academic and price-based factors come second.
+
+### Phase 3a: Börsdata-style KPIs (done)
+Built by `src/factors.py` (`python -m src.factors`) → `data/processed/factors.parquet`. The KPI definitions live in one list (`KPIS`), so adding one is a single line.
+
+| Group | KPIs |
+|---|---|
+| Valuation | P/E, P/S, P/B, P/FCF, EV/EBIT, EV/EBITDA, EV/S (display), analysed as yields: E/P, S/P, B/P, FCF/P, EBIT/EV, EBITDA/EV, dividend yield |
+| Profitability | ROE, ROA, ROIC, gross / operating / net / FCF margin, cash conversion (OCF / net income) |
+| Financial strength | Equity ratio (soliditet), net debt / EBITDA, net debt / equity, current ratio, quick ratio |
+| Growth (YoY) | Revenue, EBIT, EPS, equity growth, change in share count |
+| Size | log market cap |
+
+- [x] Valuation multiples are analysed as **yields** (E/P instead of P/E): higher = cheaper, and negative earnings stay meaningful.
+- [x] Ratios with a meaningless denominator (≤ 0 equity, EBITDA, revenue, …) are left blank rather than producing nonsense values.
+- [x] Spot-checked AAPL, NVDA, HD against known figures.
+- Coverage (universe rows with a 1-year target): ~70% for TTM-based KPIs (the 2021 dates lack 4 quarters of history), ~30–45% for growth KPIs (need 8 quarters), ~100% for balance-sheet KPIs.
+- Analysis uses **cross-sectional percentile ranks per date** (`cross_sectional_rank`), which handles outliers without winsorizing. Missing values are left missing per KPI (each KPI is analysed on the companies that have it).
+
+### Phase 3b: price-based and academic factors (later)
 | Group | Examples |
 |---|---|
-| Value | B/M, E/P, FCF yield, EV/EBIT |
-| Quality / profitability | ROE, gross profit / assets, accruals |
-| Investment / growth | asset growth, revenue growth |
 | Momentum | past 4-quarter return, past 1-quarter return |
-| Risk | 4-quarter (or daily-based 12-month) volatility, beta |
-| Size | log(market cap) |
+| Risk | 12-month volatility, beta |
+| Academic | gross profit / assets, accruals, asset growth |
 
-- [ ] Fundamentals-only factors are computed from SimFin; momentum, volatility, beta and market cap come from the SimFin price data (which goes back further than 2020, so momentum is available from the start).
-- [ ] Note: TTM and year-over-year growth need 4–8 prior quarters, which eats into the 5-year window. TTM-based factors start ~2021-Q2; YoY growth factors start ~2021-Q2 (vs. TTM) or ~2022-Q2 (TTM vs. prior TTM). Keep the factor set lean enough that the sample doesn't shrink too much.
-- [ ] Process each factor cross-sectionally per date: winsorize at 1/99%, compute z-scores or ranks, and optionally neutralize by sector.
-- [ ] Handle missing values explicitly (for example, fill with the sector median plus a missing flag).
+- [ ] Add after the KPI analysis, to see whether they add anything beyond the standard KPIs.
+- [ ] Sector-neutral versions of the KPIs (rank within sector), since e.g. margins differ structurally between sectors.
 
 ## Phase 4: Target and classical baseline
 - [ ] **Target:** long-term forward return. Primary: the **next 4 quarters (1 year)**. Compare with 1 quarter (more dates) and 8 quarters (very few dates in a 5-year sample; treat as indicative only) to see which factors matter at which horizon. Express it as a cross-sectional rank or as excess return over the universe average.
