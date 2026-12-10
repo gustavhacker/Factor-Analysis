@@ -9,3 +9,5 @@ secrets.txt
 # Raw downloaded data (re-downloadable, large)
 data/raw/
 data/processed/
+# Generated model predictions (large, rebuilt by src.models)
+results/**/*.parquet
