@@ -85,13 +85,28 @@ Built by `src/factors.py` (`python -m src.factors`) → `data/processed/factors.
 - [ ] Sector-neutral versions of the KPIs (rank within sector), since e.g. margins differ structurally between sectors.
 
 ## Phase 4: Target and classical baseline
-- [ ] **Target:** long-term forward return. Primary: the **next 4 quarters (1 year)**. Compare with 1 quarter (more dates) and 8 quarters (very few dates in a 5-year sample; treat as indicative only) to see which factors matter at which horizon. Express it as a cross-sectional rank or as excess return over the universe average.
-- [ ] Note: with a 4-quarter target, consecutive rows overlap in time, so their errors are correlated. Use Newey-West standard errors (or non-overlapping samples) when judging significance.
-- [ ] **Baseline analysis before any ML:**
-  - Information coefficient (Spearman correlation between each factor and future returns), quarter by quarter.
-  - Quintile portfolios per factor: is the return spread between the top and bottom quintile monotonic?
-  - Fama-MacBeth regressions.
-  - Sanity check: value and momentum returns should correlate with Fama-French factors from Ken French's data library.
+Built by `src/analysis.py` (`python -m src.analysis [ret_fwd_1q|ret_fwd_4q|ret_fwd_8q]`) → `results/<target>/kpi_summary.csv`, `ic_by_date.csv`, `fama_macbeth.csv`.
+
+- [x] **Targets:** 1 year (primary), 1 quarter and 2 years. Analysis is on ranks within each date, so market-wide moves don't matter.
+- [x] **IC** per KPI per date (Spearman), with Newey-West t-stats for the overlapping horizons and hit rate.
+- [x] **Size-adjusted IC:** the KPI's IC after removing the market-cap effect. Added because size turned out to be the strongest single variable and correlates with many KPIs.
+- [x] **Quintile portfolios** using **median** returns (excess over the date median). Means were misleading: a few loss-making small caps with huge gains dominated them.
+- [x] **Stability:** IC in 2021–22 vs 2023–25.
+- [x] **Fama-MacBeth** with all KPIs jointly. Limited value: the 26 KPIs are highly correlated (E/P, EBIT/EV, ROA, margins all measure "profitable"), so the coefficients are unstable. Redo with one KPI per group in Phase 5.
+- [ ] Sanity check against Fama-French factors (Ken French's data library). Lower priority now that the analysis is KPI-focused.
+
+### Findings (2021–2025, US, ~450 companies per date)
+1. **Size was the strongest factor:** larger companies beat smaller ones (1-year IC 0.13, t ≈ 4.5; the smallest quintile ~9 pp below the median, the largest ~5 pp above). Strongest at the 2-year horizon. This was the era of mega-cap dominance, so it may not generalise.
+2. **Cheap on earnings beat expensive** (E/P, EBIT/EV, EBITDA/EV, FCF/P; IC ~0.09–0.11, t ≈ 2–3) and this **survives the size adjustment**. Much of the effect is "loss-making companies did badly": the lowest quintile is mostly loss-makers (~10 pp below median). Among profitable companies, the 2nd-cheapest quintile did best, not the very cheapest.
+3. **Profitability** (ROE, ROA, ROIC, margins) was positive (IC ~0.09–0.10) but weakens after the size adjustment (t ≈ 1.3–1.6): partly a "big, established company" effect.
+4. **Dividend yield** was a steady positive (IC 0.06, positive in 81% of quarters, very consistent at 2 years).
+5. **P/B (book yield) didn't matter at all.** The classic value measure was flat; earnings-based valuation is what worked.
+6. **Financial strength:** no clear benefit. A very high current/quick ratio was slightly *negative* (cash-rich but cash-burning companies, e.g. biotech). High net debt / EBITDA was mildly negative, clearer at 2 years.
+7. **Growth** (revenue, EBIT, EPS) weakly positive but with few dates (needs 8 quarters of history), so not conclusive. EPS growth was strongest at the 1-quarter horizon (earnings momentum).
+8. **Gross margin slightly negative**, probably a sector effect (energy has low gross margins and did very well in 2021–22). Needs the sector-neutral version (Phase 3b).
+9. **Stability:** almost every effect was 2–4× stronger in 2021–22 (rate shock: profitable/cheap beat speculative) than in 2023–25, but kept the same sign in both.
+
+**Caveats:** only 12–19 dates; 26 KPIs tested, so ~1 could reach t > 2 by chance; one market regime; free-tier coverage misses many large caps.
 
 ## Phase 5: ML models
 - [ ] **Validation:** walk-forward only with an expanding training window, testing one quarter at a time, and an embargo gap of 4 quarters to match the 1-year target. Never use random k-fold on time series. With ~17 dates this leaves only ~5–8 out-of-sample test quarters, so the ML results are noisy: lean on the cross-section (thousands of companies per date) and compare against the classical baseline rather than reading too much into one number.
