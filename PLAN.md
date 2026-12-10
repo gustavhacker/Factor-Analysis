@@ -36,18 +36,23 @@ Known gaps: many large caps are missing from the free fundamentals (MSFT, WMT, K
 ## Phase 1: Data layer
 - [x] **Check history length:** free tier gives report dates 2021-01 → 2025-11.
 - [x] **Download SimFin** fundamentals, companies, industries and share prices → `data/raw/parquet/` (`src/simfin_data.py`). Rows with publish date < report date are dropped on save.
-- [ ] **Prices from yfinance** for the universe + SPY, 2019 → today (`src/prices.py`, incremental and rate-limit tolerant). SimFin prices fill in for tickers Yahoo lacks (mostly delisted). Cross-check a few tickers against `quarterly_prices.csv`.
-- [ ] **Fundamentals.** Compute TTM (sum of the last 4 quarters) for flow items (revenue, earnings, cash flow) so seasonality doesn't distort ratios. Balance-sheet items use the latest quarter. Keep `Publish Date`.
-- [ ] **Universe.** Companies with fundamentals + prices, filtered per quarter: market cap above a floor (e.g. $300M) and a minimum price (e.g. $5), to avoid micro-cap noise. Exclude the Financial Services sector (274 companies; their ratios aren't comparable). Market cap = price × shares from the latest published report.
+- [x] **Prices from yfinance** for the universe + SPY, 2019 → today (`src/prices.py`, incremental and rate-limit tolerant). Result: 893 tickers via yfinance, 963 via SimFin fallback (695 of those are delisted/acquired, 163 still trading but not found on Yahoo), 1,856 / 1,943 covered. Cross-checked against `quarterly_prices.csv`: matches within dividend-adjustment differences.
+- [x] **Fundamentals.** TTM (sum of last 4 consecutive quarters) for flow items, latest quarter for balance items, plus `_lag4` (one year earlier) for growth factors.
+- [x] **Universe.** `in_universe` flag: market cap ≥ $300M, Financial Services excluded, price available. Price floor dropped: adjusted prices aren't real historical prices, and the market cap floor already removes penny stocks.
 - [x] **Sector info** available from `companies` + `industries`.
 
-**Effective sample:** TTM needs 4 quarters, so factors start ~2021-Q4; yfinance prices to today mean even the latest reports get 1-year forward returns. Roughly **~16 quarter-end dates × ~700–1,000 companies (after filters) ≈ 12,000–15,000 rows.** Smaller than first hoped, but enough for IC analysis, quintile portfolios and small models.
+**Effective sample (actual):** ~450–700 companies per date in the universe, declining over time as free-tier coverage thins. **~6,700 rows have both TTM fundamentals and a 1-year forward return** (2021-Q4 → 2025-Q3, ~16 dates). Smaller than first estimated, but enough for IC analysis, quintile portfolios and small, regularized models.
 
 ## Phase 2: Point-in-time merge
-- [ ] Use a **quarterly** grid: one row per ticker per quarter-end.
-- [ ] For each ticker and quarter-end, take the **latest fundamentals published before that date**. A report for Q1 (period ending March 31) is typically published in late April/May, so at the June 30 snapshot the Q1 numbers are the most recent known. Use `pd.merge_asof` on `Publish Date`, plus a safety lag of a few days.
-- [ ] Output one long panel, `date × ticker`, with prices, market cap and fundamentals.
-- [ ] **Check:** pick 2–3 company/date combinations and verify by hand that only already-published figures are used.
+Built by `src/panel.py` (`python -m src.panel`, ~10 s) → `data/processed/panel.parquet`; load with `src.panel.load_panel()`.
+
+- [x] **Quarterly** grid: one row per ticker per quarter-end, 2021-03-31 → 2026-06-30.
+- [x] **Point-in-time join** via `pd.merge_asof` on publish date + 3 days. Publish date = the latest of the three statements. Fundamentals whose period ended > 270 days before the snapshot are treated as stale and dropped.
+- [x] **Market cap** = SimFin Close × Shares Outstanding at the nearest earlier date, scaled by the yfinance price change since then. SimFin restates prices *and* share counts to today's split basis, so splits cancel out.
+- [x] **Forward total returns** (targets for Phase 4): `ret_fwd_1q`, `ret_fwd_4q`, `ret_fwd_8q`. If a company stops trading within the horizon, the return runs to its last price and `ret_fwd_*_delisted` is set (1,143 universe rows for 4q). A series that ends only because the SimFin data ends (Dec 2025) gets no target instead.
+- [x] Output: 21,051 rows × 173 columns (10,585 in universe). Column prefixes: `inc_`, `bal_`, `cf_`; suffixes `_q` (single quarter), `_ttm`, `_lag4`.
+- [x] **Check:** AAPL, NVDA and HD verified by hand (report used, market cap, TTM revenue, forward return). 0 rows use a report published on or after the snapshot date.
+- Limitation: SimFin values may include later restatements (`Restated Date`), so the numbers aren't strictly as first reported. Accepted for this project.
 
 ## Phase 3: Factors (features)
 | Group | Examples |
