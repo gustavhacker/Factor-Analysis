@@ -109,10 +109,39 @@ Built by `src/analysis.py` (`python -m src.analysis [ret_fwd_1q|ret_fwd_4q|ret_f
 **Caveats:** only 12–19 dates; 26 KPIs tested, so ~1 could reach t > 2 by chance; one market regime; free-tier coverage misses many large caps.
 
 ## Phase 5: ML models
-- [ ] **Validation:** walk-forward only with an expanding training window, testing one quarter at a time, and an embargo gap of 4 quarters to match the 1-year target. Never use random k-fold on time series. With ~17 dates this leaves only ~5–8 out-of-sample test quarters, so the ML results are noisy: lean on the cross-section (thousands of companies per date) and compare against the classical baseline rather than reading too much into one number.
-- [ ] **Models, in order:** linear (Ridge) → gradient boosting (LightGBM). Keep them small and regularized: quarterly data gives limited observations, so a neural network is unlikely to add anything.
-- [ ] **Interpretation (the main deliverable):** SHAP values and feature importance. Which factors does the model actually use? Are the relationships linear or threshold-like (e.g. "only very high debt hurts")? Do the important factors change over time or across sectors?
-- [ ] **Evaluate on:** out-of-sample IC and portfolio results, not R².
+Built by `src/models.py` (`python -m src.models`) → `results/ml/*.csv`.
+
+- [x] **Validation:** walk-forward, expanding window, one test quarter at a time, 4-quarter embargo (train only on dates whose 1-year outcome was known). Min 6 training dates → 10 test quarters (2023-06 → 2025-09).
+- [x] **Features/target:** the 26 analysed KPIs as within-date percentile ranks; target = within-date rank of the 1-year return.
+- [x] **Models:** size only (benchmark), IC-weighted KPI composite (weights from training data only), Ridge, LightGBM (small, regularized). SHAP via LightGBM's built-in `pred_contrib`.
+- [x] **Evaluate on:** OOS IC (Newey-West t) and median excess return of top/bottom quintile.
+- [x] **Interpretation:** SHAP importance, SHAP shape per KPI decile (with real KPI values per decile, to read thresholds), importance per walk-forward fold, Ridge coefficients.
+- [ ] Sector as a feature / sector-neutral KPIs (see Phase 3b).
+
+### Findings
+**Out of sample, no model beat "size only".**
+
+| Model | OOS IC | t (NW) | Q5 − Q1 (median, 1y) |
+|---|---|---|---|
+| Size only | 0.084 | 2.4 | 10.0 pp |
+| IC-weighted KPIs | 0.045 | 1.0 | 7.6 pp |
+| Ridge | 0.044 | 0.9 | 4.9 pp |
+| LightGBM | 0.040 | 1.4 | 3.3 pp |
+
+All models were good in 2023–24 (IC 0.06–0.20) and turned **negative in 2025**: what worked in 2021–22 (which dominates the training data) stopped working. With 10 test quarters and one regime change, the honest conclusion is that the KPI combinations did not add predictive power beyond size *in this sample*.
+
+**What the model learned (SHAP shapes) is mostly "avoid" rules, not "buy the best" rules.** Most KPIs are flat across the good half and only penalise an extreme:
+- **Size:** threshold. The smallest ~30% (market cap below ~$1–1.5B) are clearly penalised; above that it's roughly flat with a slight tilt to the largest.
+- **Quick ratio (kassalikviditet):** inverted U. Below ~0.4 is bad, 0.6–1.6 is best, above ~3 is bad again (cash-rich, cash-burning companies).
+- **Net debt / equity:** big net cash relative to equity is bad (same cash-burner profile); moderate debt is fine; very high debt fades.
+- **P/B:** P/B above ~4–5 and negative equity are penalised; below that it's flat. (Flat IC in Phase 4, but a clear threshold here.)
+- **P/S:** above ~6–9 is penalised; below, flat.
+- **EBIT/EV, FCF/P:** negative EBIT/FCF is penalised; among profitable companies, being *cheaper* adds little.
+- **Revenue growth:** the top decile (> ~35% YoY) gets a bonus; shrinking slightly is mildly negative.
+- **Share change:** heavy share issuance gets a *positive* score, which contradicts the usual finding (dilution is bad). Likely spurious/interaction; don't trust.
+- **Gross margin:** noisy, no clear shape; likely sector effects.
+
+Importance is spread across correlated KPIs (E/P vs EBIT/EV vs EBITDA/EV) and favours KPIs with full coverage (balance-sheet ratios), so read the ranking loosely.
 
 ## Phase 6: Simple backtest (as a sanity check)
 - [ ] Turn the model's ranking into a simple portfolio: long top quintile, equal-weight, rebalanced quarterly, held for a year.
