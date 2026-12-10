@@ -161,6 +161,7 @@ def run():
     metrics, ic = evaluate(oos)
     imp, shapes, coefs = interpret(f, feats)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    oos.to_parquet(OUT_DIR / "oos_predictions.parquet", index=False)  # used by the backtest
     metrics.to_csv(OUT_DIR / "oos_metrics.csv")
     ic.to_csv(OUT_DIR / "oos_ic_by_date.csv")
     imp_by_date.to_csv(OUT_DIR / "shap_importance_by_date.csv")

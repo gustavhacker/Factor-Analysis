@@ -144,10 +144,33 @@ All models were good in 2023–24 (IC 0.06–0.20) and turned **negative in 2025
 Importance is spread across correlated KPIs (E/P vs EBIT/EV vs EBITDA/EV) and favours KPIs with full coverage (balance-sheet ratios), so read the ranking loosely.
 
 ## Phase 6: Simple backtest (as a sanity check)
-- [ ] Turn the model's ranking into a simple portfolio: long top quintile, equal-weight, rebalanced quarterly, held for a year.
-- [ ] Compare against an equal-weight universe and SPY: annual return, volatility, max drawdown.
-- [ ] Check robustness across sub-periods (e.g. 2021–22 rate shock vs. 2023–25 rally) and after removing the largest stocks.
-- [ ] This is to confirm that the insights hold up, not to optimize a strategy.
+Built by `src/backtest.py` (`python -m src.backtest`, after `src.models`) → `results/backtest/*.csv`.
+
+- [x] Quarterly formation from 2021-12-31, 1-year holding with 4 overlapping tranches, equal-weight, 0.25% one-way costs. Holding returns from daily prices (holdings keep earning even if their fundamentals stop updating; delisted stocks exit at their last price).
+- [x] Strategies: SPY; universe equal-weight; **a priori rules** (large caps = top 20% by market cap, cheapest 20% by EBIT/EV, Magic Formula); **in-sample rules from Phases 4–5** (quality screen: market cap ≥ $1.5B, EBIT > 0, FCF > 0, P/S ≤ 6, 0 < P/B ≤ 5, quick ratio 0.5–3; and the same without the size filter); **out-of-sample LightGBM** top 20% (from 2023-09).
+- [x] Sub-periods: 2022, 2023–24, 2025–26. Robustness: quality screen with and without the size filter.
+
+### Results (2022-Q1 → 2026-Q3, 19 quarters)
+| Strategy | CAGR | Volatility | Max drawdown | 2022 | 2023–24 | 2025–26 |
+|---|---|---|---|---|---|---|
+| SPY | 12.0% | 15.5% | −20.2% | −18.2% | +57.6% | +32.7% |
+| Universe, equal-weight | 8.9% | 18.3% | −20.0% | −21.6% | +38.7% | +38.0% |
+| Large caps (top 20%) | **14.6%** | 21.2% | −21.7% | −21.4% | +65.2% | +47.2% |
+| Cheapest 20% EBIT/EV | 6.5% | 17.3% | −21.7% | −23.5% | +38.9% | +26.7% |
+| Magic Formula | 8.7% | 18.5% | −19.4% | −23.4% | +45.0% | +33.6% |
+| Quality screen *(in-sample)* | 13.7% | 16.9% | **−15.7%** | **−10.4%** | +35.3% | **+51.5%** |
+| Quality screen, no size *(in-sample)* | 11.8% | 17.4% | −18.2% | −15.4% | +34.8% | +48.7% |
+| LightGBM top 20% *(OOS, 2023-09 →)* | 16.5%* | 13.6% | −8.0% | – | – | +34.8% |
+
+\* Same window (2023-09 → 2026-09): SPY 19.6%, universe 17.1%, large caps 25.6%, quality screen 20.9%. LightGBM lagged them all.
+
+**Takeaways**
+1. **Size again:** large caps returned the most, and cap-weighted SPY beat the equal-weight universe. Consistent with Phases 4–5, and with 2022–26 being a mega-cap era.
+2. **The quality screen had the best risk profile:** close to large caps in return, much lower drawdown, and it lost only ~10% in 2022 vs ~18–22% for the others. But its thresholds were picked from this same data, so this is an upper bound, not a forecast. Without the size filter it still beat the universe (11.8% vs 8.9%), so it's not only a size effect.
+3. **Buying the very cheapest was the worst rule** (6.5%), and Magic Formula only matched the universe. Consistent with Phase 4: avoiding losses mattered more than buying the cheapest.
+4. **The OOS ML model did not add value** over simple rules or the index.
+
+**Caveats:** 19 quarters, one regime; the quality screen is in-sample; the free-tier universe lacks many mega-caps that drove SPY; costs are a flat approximation.
 
 ## Phase 7: Summarize insights
 - [ ] Write up the findings: which factors matter for 1-year returns, how strong, how stable, and where the classical analysis and ML agree or disagree.
