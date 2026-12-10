@@ -173,7 +173,7 @@ Built by `src/backtest.py` (`python -m src.backtest`, after `src.models`) → `r
 **Caveats:** 19 quarters, one regime; the quality screen is in-sample; the free-tier universe lacks many mega-caps that drove SPY; costs are a flat approximation.
 
 ## Phase 7: Summarize insights
-- [ ] Write up the findings: which factors matter for 1-year returns, how strong, how stable, and where the classical analysis and ML agree or disagree.
+- [x] Write up the findings: which factors matter for 1-year returns, how strong, how stable, and where the classical analysis and ML agree or disagree. → [FINDINGS.md](FINDINGS.md)
 - [ ] Optional: a quarterly refresh script that updates data after each reporting season and shows the current ranking.
 
 ---
