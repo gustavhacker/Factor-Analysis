@@ -45,6 +45,13 @@ def _clean_fundamentals(df: pd.DataFrame) -> pd.DataFrame:
     return df[~bad]
 
 
+def _clean_companies(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop entries without a ticker (unlisted SimFin ids, ~40 rows); these
+    otherwise show up as duplicate 'None' index labels."""
+    df = df.reset_index()
+    return df[df["Ticker"].notna()].drop_duplicates("Ticker")
+
+
 def download_all() -> None:
     _setup()
     PARQUET_DIR.mkdir(parents=True, exist_ok=True)
@@ -53,6 +60,8 @@ def download_all() -> None:
         df = load()
         if name in ("income", "balance", "cashflow"):
             df = _clean_fundamentals(df)
+        elif name == "companies":
+            df = _clean_companies(df)
         else:
             df = df.reset_index()
         out = PARQUET_DIR / f"{name}.parquet"
