@@ -15,10 +15,15 @@ tickers = ['AAPL', 'MSFT', 'AMZN', 'GOOGL', 'META', 'NVDA', 'JPM', 'JNJ','PG', '
 
 test_tickers = ['AAPL']#, 'MSFT', 'AMZN', 'GOOGL', 'META']
 
-for ticker in test_tickers: 
-    url_income = f'https://www.alphavantage.co/query?function=INCOME_STATEMENT&symbol={ticker}&apikey=ITBVCUIP3HPRI53K'
-    url_balance = f'https://www.alphavantage.co/query?function=BALANCE_SHEET&symbol={ticker}&apikey=ITBVCUIP3HPRI53K'
-    url_cashflow = f'https://www.alphavantage.co/query?function=CASH_FLOW&symbol={ticker}&apikey=ITBVCUIP3HPRI53K'
+# Archived: replaced by SimFin (src/simfin_data.py). Kept for reference.
+# Run from the project root: python -m archive.alpha_vantage.data_fetch
+from src.config import get_key
+API_KEY = get_key('ALPHAVANTAGE_API_KEY')
+
+for ticker in test_tickers:
+    url_income = f'https://www.alphavantage.co/query?function=INCOME_STATEMENT&symbol={ticker}&apikey={API_KEY}'
+    url_balance = f'https://www.alphavantage.co/query?function=BALANCE_SHEET&symbol={ticker}&apikey={API_KEY}'
+    url_cashflow = f'https://www.alphavantage.co/query?function=CASH_FLOW&symbol={ticker}&apikey={API_KEY}'
     
     r_income = requests.get(url_income)
     data_income = r_income.json()
