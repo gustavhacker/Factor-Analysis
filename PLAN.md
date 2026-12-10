@@ -174,6 +174,7 @@ Built by `src/backtest.py` (`python -m src.backtest`, after `src.models`) → `r
 
 ## Phase 7: Summarize insights
 - [x] Write up the findings: which factors matter for 1-year returns, how strong, how stable, and where the classical analysis and ML agree or disagree. → [FINDINGS.md](FINDINGS.md)
+- [x] Visual version with charts: `docs/findings.html`, rebuilt from `results/` by `python -m src.report` (template in `docs/findings_template.html`).
 - [ ] Optional: a quarterly refresh script that updates data after each reporting season and shows the current ranking.
 
 ---
