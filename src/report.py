@@ -18,20 +18,20 @@ TEMPLATE = ROOT / "docs" / "findings_template.html"
 OUT = ROOT / "docs" / "findings.html"
 
 STRATEGIES = {  # key -> display name, in table order
+    "SPY": "S&P 500 (SPY)",
     "large_caps": "Largest 20% by market cap",
     "quality_screen": "Quality screen (in-sample)",
-    "SPY": "S&P 500 (SPY)",
-    "quality_no_size": "Quality screen without size filter (in-sample)",
-    "universe_ew": "All companies, equal-weight",
     "magic_formula": "Magic Formula",
+    "quality_no_size": "Quality screen without size filter (in-sample)",
     "value_ebit_ev": "Cheapest 20% by EV/EBIT",
-    "lightgbm_top20": "LightGBM top 20% (out-of-sample, from 2023-09)",
+    "universe_ew": "All companies, equal-weight",
+    "lightgbm_top20": "LightGBM top 20% (out-of-sample, from 2023-03)",
 }
 
 SHAPES = [  # kpi, title, how to turn the decile median into a label
     ("log_market_cap", "Market cap (börsvärde)", "mcap"),
     ("ebit_ev", "EV/EBIT", "inv_loss"),
-    ("sales_yield", "P/S", "inv"),
+    ("net_debt_equity", "Net debt / equity (skuldsättningsgrad)", "num"),
     ("book_yield", "P/B", "inv_neg"),
     ("quick_ratio", "Quick ratio (kassalikviditet)", "num"),
     ("revenue_growth", "Revenue growth (omsättningstillväxt)", "pct"),

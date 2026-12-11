@@ -88,8 +88,8 @@ footer{font-size:14px;color:var(--ink2)}
 </head>
 <body>
 <header class="band strip"><div class="wrap">
-<h1>Large, profitable companies beat cheap ones in US stocks, 2022–2026</h1>
-<p>Which standard KPIs, the kind found on Börsdata, predicted the next year's return? A study of ~1,900 US companies with point-in-time quarterly data, single-KPI analysis, machine learning and a simple backtest.</p>
+<h1>Avoiding loss-makers and cash-burners mattered most in US stocks, 2022–2026</h1>
+<p>Which standard KPIs, the kind found on Börsdata, predicted the next year's return? A study of ~3,650 US companies with point-in-time quarterly data, single-KPI analysis, machine learning and a simple backtest.</p>
 </div></header>
 
 <section class="band" id="overview"><div class="wrap">
@@ -104,15 +104,15 @@ footer{font-size:14px;color:var(--ink2)}
 <nav class="scroll band" style="padding-block:0" aria-label="Sections"><a href="#backtest">Backtest</a><a href="#kpi">Single KPIs</a><a href="#thresholds">Thresholds</a><a href="#ml">Machine learning</a><a href="#checklist">Checklist</a><a href="#caveats">Caveats</a><a href="#method">Method</a></nav>
 
 <section class="band" id="backtest"><div class="wrap">
-<h2>Size and quality led; the cheapest stocks trailed</h2>
-<p>Large caps returned the most. The quality screen came close with much smaller losses in 2022. Buying the very cheapest stocks by EV/EBIT was the weakest strategy.</p>
+<h2>Nothing beat the S&amp;P 500, but every rule beat the average stock</h2>
+<p>Cap-weighted SPY, carried by a few mega-caps, returned the most. Every screen beat the equal-weighted universe, and the value and quality screens lost less than half as much in 2022, then lagged in the 2025–26 rally.</p>
 <div class="scroll"><table id="tbl-back" class="stack"></table></div>
-<p class="cap">Return per year is compounded. Max drawdown is measured on quarter-end values. The LightGBM row covers 2023-09 to 2026-09 only; over that same window SPY returned 19.6% per year, the quality screen 20.9% and large caps 25.6%.</p>
+<p class="cap">Return per year is compounded. Max drawdown is measured on quarter-end values. The LightGBM row covers 2023-03 to 2026-09 only; over that same window SPY returned 21.7% per year, large caps 20.2% and the equal-weighted universe 15.7%.</p>
 </div></section>
 
 <section class="band zone" id="kpi"><div class="wrap">
-<h2>Earnings-based valuation and size predicted returns; P/B did not</h2>
-<p>Information coefficient (IC): the rank correlation between a KPI and the following year's return across companies, averaged over 16–19 quarters. 0.05 is useful, 0.10 is strong. The dot shows the IC after removing the size effect: profitability KPIs shrink, earnings-based valuation holds.</p>
+<h2>Earnings, profitability and size predicted returns; a strong balance sheet did not</h2>
+<p>Information coefficient (IC): the rank correlation between a KPI and the following year's return across companies, averaged over 14–21 quarters. 0.05 is useful, 0.10 is strong. The dot shows the IC after removing the size effect: earnings and profitability KPIs shrink a little but hold. High equity ratio and liquidity predicted <i>lower</i> returns: cash-rich companies without earnings.</p>
 <div class="legend"><span><i class="box" style="background:var(--c1)"></i>Higher KPI, higher return</span><span><i class="box" style="background:var(--neg)"></i>Higher KPI, lower return</span><span><i class="box" style="background:var(--c1);opacity:.38"></i>Not significant (|t| &lt; 2)</span><span><i class="dot" style="background:var(--ink)"></i>After removing size</span></div>
 <div id="ic"></div>
 <p class="cap">Valuation multiples are analysed as yields (E/P rather than P/E) so higher always means cheaper. t-statistics use Newey-West errors for the overlapping one-year windows.</p>
@@ -120,10 +120,10 @@ footer{font-size:14px;color:var(--ink2)}
 
 <section class="band" id="thresholds"><div class="wrap">
 <h2>The model penalised extremes rather than rewarding the best</h2>
-<p>How LightGBM's prediction moved across each KPI's ten deciles (SHAP values, in percentile points of the predicted return rank). Most KPIs are flat across the good half and only punish one end: small size, losses, very high P/S or P/B, and both very low and very high liquidity.</p>
+<p>How LightGBM's prediction moved across each KPI's ten deciles (SHAP values, in percentile points of the predicted return rank). Most KPIs are flat across the good half and only punish one end: small size, losses, a large net cash pile, very high P/B, and very high liquidity.</p>
 <div class="legend"><span><i class="box" style="background:var(--c1)"></i>Raises predicted return</span><span><i class="box" style="background:var(--neg)"></i>Lowers predicted return</span></div>
 <div class="multi" id="shapes"></div>
-<p class="cap">Labels under the columns are each decile's median value. For EV/EBIT, P/S and P/B, left is expensive (or loss-making) and right is cheap.</p>
+<p class="cap">Labels under the columns are each decile's median value. For EV/EBIT and P/B, left is expensive (or loss-making) and right is cheap. For net debt / equity, negative values are net cash.</p>
 </div></section>
 
 <section class="band zone" id="ml"><div class="wrap two">
@@ -135,7 +135,7 @@ footer{font-size:14px;color:var(--ink2)}
 <div>
 <h3>Out-of-sample IC by quarter</h3>
 <div class="legend" id="leg-oos"></div>
-<div class="fig sm" id="fig-oos" style="min-height:260px"><svg role="img" aria-label="Line chart: out-of-sample IC of size only and LightGBM by quarter, 2023 to 2025"></svg></div>
+<div class="fig sm" id="fig-oos" style="min-height:260px"><svg role="img" aria-label="Line chart: out-of-sample IC of size only and LightGBM by quarter, 2022 to 2025"></svg></div>
 <details><summary>Table view</summary><div class="scroll"><table id="tbl-oos"></table></div></details>
 </div>
 </div></section>
@@ -148,24 +148,24 @@ footer{font-size:14px;color:var(--ink2)}
 <div class="scroll"><table class="check">
 <thead><tr><th>Check</th><th>Avoid if</th></tr></thead>
 <tbody>
-<tr><td>Market cap (börsvärde)</td><td>below ~$1.5B</td></tr>
 <tr><td>Operating profit (EBIT), last 12 months</td><td>negative</td></tr>
 <tr><td>Free cash flow, last 12 months</td><td>negative</td></tr>
-<tr><td>P/S</td><td>above ~6</td></tr>
+<tr><td>Market cap (börsvärde)</td><td>below ~$1.5B</td></tr>
 <tr><td>P/B</td><td>above ~5, or negative equity</td></tr>
-<tr><td>Quick ratio (kassalikviditet)</td><td>below ~0.5 or above ~3</td></tr>
+<tr><td>Quick ratio (kassalikviditet)</td><td>above ~3 (or below ~0.4)</td></tr>
+<tr><td>Net cash</td><td>more than ~40% of equity, unless clearly profitable</td></tr>
 </tbody></table></div>
 </div></section>
 
 <section class="band zone" id="caveats"><div class="wrap two">
 <div>
 <h2>Trust the parts every angle agrees on</h2>
-<p>Avoid small and loss-making companies; the very cheapest are not the best; very expensive is penalised. These hold in the single-KPI analysis, the model and the backtest, and in both 2021–22 and 2023–25. Everything else is suggestive.</p>
+<p>Avoid loss-makers, cash-burners and small companies; the very cheapest are not the best; very high P/B is penalised. These hold in the single-KPI analysis, the model and the backtest, in both 2021–22 and 2023–25, and on both the earlier free-tier sample and this larger one. Everything else is suggestive.</p>
 </div>
 <ul>
-<li><b>Short period.</b> 16–19 quarters and one market regime. Effects were 2–4× stronger in 2021–22 than in 2023–25.</li>
+<li><b>Short period.</b> 18–21 quarters and one market regime. Effects were 2–4× stronger in 2021–22 than in 2023–25.</li>
 <li><b>Many KPIs tested.</b> With 26 KPIs, one or two "significant" results could be chance.</li>
-<li><b>Free data.</b> Many mega-caps (Microsoft, Walmart, Coca-Cola) and all banks are missing; coverage thins after 2024.</li>
+<li><b>Data gaps.</b> Banks and other financials are excluded, and fundamentals end with reports from mid-2025.</li>
 <li><b>In-sample rules.</b> The quality screen and thresholds come from the same data they are tested on.</li>
 <li><b>US only.</b> Nordic stocks may behave differently.</li>
 </ul>
@@ -174,7 +174,7 @@ footer{font-size:14px;color:var(--ink2)}
 <section class="band" id="method"><div class="wrap two">
 <div>
 <h2>Method in brief</h2>
-<p>Fundamentals: SimFin free tier, quarterly reports for ~1,900 US companies, 2021–2025, joined to each quarter-end only after their publish date. Prices: yfinance (SimFin for delisted companies). Universe: market cap ≥ $300M, financials excluded, ~450–700 companies per quarter including later-delisted ones.</p>
+<p>Fundamentals: SimFin bulk snapshot, quarterly reports for ~3,650 US companies, 2020–2025, joined to each quarter-end only after their publish date. Prices: yfinance (SimFin for delisted companies). Universe: market cap ≥ $300M, financials excluded, ~1,300–1,500 companies per quarter including later-delisted ones.</p>
 <p>KPIs use trailing-twelve-month flows and latest balance-sheet values. Analysis is on ranks within each quarter. The full write-up is in FINDINGS.md and PLAN.md in the project.</p>
 </div>
 <div>
@@ -218,9 +218,9 @@ const fmtQ=s=>{const d=new Date(s+"T00:00:00");return d.toLocaleString("en",{mon
 /* key figures */
 const T=Object.fromEntries(D.table.map(r=>[r.key,r]));
 $("#kpis").innerHTML=[
- [pctU(T.large_caps.cagr),"per year, largest 20% of companies"],
  [pctU(T.SPY.cagr),"per year, S&P 500 (SPY)"],
- [pctU(T.value_ebit_ev.cagr),"per year, cheapest 20% by EV/EBIT"],
+ [pctU(T.quality_screen.cagr),"per year, quality screen"],
+ [pctU(T.universe_ew.cagr),"per year, all companies equal-weighted"],
  [pct(T.quality_screen.p22),`in 2022 for the quality screen, vs ${pct(T.SPY.p22)} for SPY`]
 ].map(([v,l])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
 

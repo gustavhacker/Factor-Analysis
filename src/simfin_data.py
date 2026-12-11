@@ -69,6 +69,23 @@ def download_all() -> None:
         print(f"  {len(df):,} rows -> {out.relative_to(PARQUET_DIR.parent.parent.parent)}")
 
 
+def import_csv_snapshot(csv_dir=None) -> None:
+    """Use an older SimFin bulk CSV snapshot (data/us-*-quarterly.csv, from
+    ~June 2026: ~3,650 tickers, 2020-07 -> 2025-05) for the fundamentals
+    instead of today's smaller free-tier download. Prices, companies and
+    industries still come from download_all()."""
+    from src.config import DATA_DIR
+    csv_dir = csv_dir or DATA_DIR
+    PARQUET_DIR.mkdir(parents=True, exist_ok=True)
+    for name in ("income", "balance", "cashflow"):
+        df = pd.read_csv(csv_dir / f"us-{name}-quarterly.csv", sep=";",
+                         parse_dates=["Report Date", "Publish Date", "Restated Date"])
+        df = df.set_index(["Ticker", "Report Date"])
+        df = _clean_fundamentals(df)
+        df.to_parquet(PARQUET_DIR / f"{name}.parquet", index=False)
+        print(f"{name}: {len(df):,} rows, {df.Ticker.nunique()} tickers from the CSV snapshot")
+
+
 def load_table(name: str) -> pd.DataFrame:
     """Read a table saved by download_all()."""
     path = PARQUET_DIR / f"{name}.parquet"
@@ -78,4 +95,8 @@ def load_table(name: str) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    download_all()
+    import sys
+    if "--from-csv" in sys.argv:
+        import_csv_snapshot()
+    else:
+        download_all()

@@ -6,22 +6,22 @@
 
 **Focus:** understanding and insight over trading performance. The key output is "which factors matter, how much, and is it stable over time?", not a production trading system.
 
-**Data strategy (decided 2026-12-10):** **free SimFin tier for fundamentals + yfinance for prices.** Wide in companies, short in time: ~1,100–1,300 US companies per year with fundamentals from 2021 to 2025. Prices come from yfinance (2019 → today), with SimFin prices as fallback for delisted companies. Findings are about the 2021–2025 period: one market cycle (2022 rate shock, 2023–24 AI rally), so read them with that in mind.
+**Data strategy (updated 2026-12-11):** **SimFin bulk CSV snapshot for fundamentals + yfinance for prices.** Wide in companies, short in time: ~3,650 US companies with quarterly reports from 2020-07 to 2025-05. Prices come from yfinance (2019 → today), with SimFin prices as fallback for delisted companies. Findings are about the 2021–2026 period: one market cycle (2022 rate shock, 2023–24 AI rally), so read them with that in mind.
 
-> Note: the May 2026 SimFin snapshot (~4,000 tickers, 2020-06 → 2025-04) was overwritten by a re-download on 2026-12-10. The free tier now serves a smaller set. `src/simfin_data.py` no longer auto-refreshes, so this can't happen again by accident.
+> History: the project first ran on SimFin's free tier (1,943 tickers, many mega-caps missing; backed up in `data/raw/parquet/backup_free_tier_2026-12-10/`). On 2026-12-10 an older bulk CSV snapshot (`data/us-{income,balance,cashflow}-quarterly.csv`) came in via the merge and replaced it: `python -m src.simfin_data --from-csv`. Prices, companies and industries still come from the free-tier download. Never re-run SimFin downloads without backing up `data/raw` first.
 
 ## Current data inventory
 All raw data is in `data/raw/` (gitignored). Load via `src.simfin_data.load_table(name)` and `src.prices.load_daily_prices()`.
 
 | Table | Coverage |
 |---|---|
-| SimFin `income`, `balance`, `cashflow` (quarterly) | 1,943 tickers, report dates 2021-01 → 2025-11, publish dates up to 2026-07. Median 9 quarters per ticker; 1,119 tickers have ≥ 8. Series are gap-free. Includes some `_delisted` tickers (helps against survivorship bias). |
+| SimFin `income`, `balance`, `cashflow` (quarterly, CSV snapshot) | 3,646 tickers, report dates 2020-07 → 2025-05. Median 17 quarters per ticker; 2,649 tickers have ≥ 8. Includes large caps (MSFT, WMT, KO, AMZN, …) that the free tier lacked. |
 | SimFin `companies`, `industries` | Sector/industry for ~99% of the universe. |
-| SimFin `shareprices` (daily) | 5,871 tickers, 2021-01 → 2025-12. Used as fallback only. |
-| yfinance `yf_prices` (daily, adjusted) | Universe tickers + SPY, 2019-01 → today. |
+| SimFin `shareprices` (daily) | 5,871 tickers, 2021-01 → 2025-12. Market cap basis, and price fallback. |
+| yfinance `yf_prices` (daily, adjusted) | 2,520 tickers + SPY, 2019-01 → today. 1,113 more tickers via the SimFin fallback. |
 | `data/quarterly_prices.csv` | Original 49 tickers, 2010 → 2026. Cross-check only. |
 
-Known gaps: many large caps are missing from the free fundamentals (MSFT, WMT, KO, PEP, CVX, CAT, GE, PFE, banks, …). Coverage thins in 2025 (737 companies vs ~1,280 in 2021–22), since the free tier lags.
+Known gaps: banks and other financials (excluded from the universe anyway). Fundamentals end with reports from 2025-05, so 2025-Q3 relies on older reports and 2025-Q4 has almost no companies.
 
 ---
 
@@ -41,16 +41,16 @@ Known gaps: many large caps are missing from the free fundamentals (MSFT, WMT, K
 - [x] **Universe.** `in_universe` flag: market cap ≥ $300M, Financial Services excluded, price available. Price floor dropped: adjusted prices aren't real historical prices, and the market cap floor already removes penny stocks.
 - [x] **Sector info** available from `companies` + `industries`.
 
-**Effective sample (actual):** ~450–700 companies per date in the universe, declining over time as free-tier coverage thins. **~6,700 rows have both TTM fundamentals and a 1-year forward return** (2021-Q4 → 2025-Q3, ~16 dates). Smaller than first estimated, but enough for IC analysis, quintile portfolios and small, regularized models.
+**Effective sample (actual, CSV snapshot):** ~1,300–1,500 companies per date in the universe (2,319 tickers in total). **~24,500 rows have both TTM fundamentals and a 1-year forward return** (2021-Q2 → 2025-Q3, 18 dates). On the free tier it was ~450–700 per date and ~6,700 rows.
 
 ## Phase 2: Point-in-time merge
 Built by `src/panel.py` (`python -m src.panel`, ~10 s) → `data/processed/panel.parquet`; load with `src.panel.load_panel()`.
 
-- [x] **Quarterly** grid: one row per ticker per quarter-end, 2021-03-31 → 2026-06-30.
+- [x] **Quarterly** grid: one row per ticker per quarter-end, 2020-09-30 → 2025-12-31.
 - [x] **Point-in-time join** via `pd.merge_asof` on publish date + 3 days. Publish date = the latest of the three statements. Fundamentals whose period ended > 270 days before the snapshot are treated as stale and dropped.
-- [x] **Market cap** = SimFin Close × Shares Outstanding at the nearest earlier date, scaled by the yfinance price change since then. SimFin restates prices *and* share counts to today's split basis, so splits cancel out.
-- [x] **Forward total returns** (targets for Phase 4): `ret_fwd_1q`, `ret_fwd_4q`, `ret_fwd_8q`. If a company stops trading within the horizon, the return runs to its last price and `ret_fwd_*_delisted` is set (1,143 universe rows for 4q). A series that ends only because the SimFin data ends (Dec 2025) gets no target instead.
-- [x] Output: 21,051 rows × 173 columns (10,585 in universe). Column prefixes: `inc_`, `bal_`, `cf_`; suffixes `_q` (single quarter), `_ttm`, `_lag4`.
+- [x] **Market cap** = SimFin Close × Shares Outstanding at the nearest date (before or after, since SimFin prices start 2021-01), scaled by the adjusted price change between that date and the snapshot. SimFin restates prices *and* share counts to today's split basis, so splits cancel out. Checked against AAPL, MSFT, NVDA, KO.
+- [x] **Forward total returns** (targets for Phase 4): `ret_fwd_1q`, `ret_fwd_4q`, `ret_fwd_8q`. If a company stops trading within the horizon, the return runs to its last price and `ret_fwd_*_delisted` is set (1,281 universe rows for 4q). A series that ends only because the price data ends gets no target instead.
+- [x] Output: 51,381 rows × 173 columns (30,921 in universe). Column prefixes: `inc_`, `bal_`, `cf_`; suffixes `_q` (single quarter), `_ttm`, `_lag4`.
 - [x] **Check:** AAPL, NVDA and HD verified by hand (report used, market cap, TTM revenue, forward return). 0 rows use a report published on or after the snapshot date.
 - Limitation: SimFin values may include later restatements (`Restated Date`), so the numbers aren't strictly as first reported. Accepted for this project.
 
@@ -71,7 +71,7 @@ Built by `src/factors.py` (`python -m src.factors`) → `data/processed/factors.
 - [x] Valuation multiples are analysed as **yields** (E/P instead of P/E): higher = cheaper, and negative earnings stay meaningful.
 - [x] Ratios with a meaningless denominator (≤ 0 equity, EBITDA, revenue, …) are left blank rather than producing nonsense values.
 - [x] Spot-checked AAPL, NVDA, HD against known figures.
-- Coverage (universe rows with a 1-year target): ~70% for TTM-based KPIs (the 2021 dates lack 4 quarters of history), ~30–45% for growth KPIs (need 8 quarters), ~100% for balance-sheet KPIs.
+- Coverage (universe rows with a 1-year target, CSV snapshot): ~75–80% for TTM-based KPIs (the first dates lack 4 quarters of history), ~40–70% for growth KPIs (need 8 quarters), ~100% for balance-sheet KPIs.
 - Analysis uses **cross-sectional percentile ranks per date** (`cross_sectional_rank`), which handles outliers without winsorizing. Missing values are left missing per KPI (each KPI is analysed on the companies that have it).
 
 ### Phase 3b: price-based and academic factors (later)
@@ -95,23 +95,25 @@ Built by `src/analysis.py` (`python -m src.analysis [ret_fwd_1q|ret_fwd_4q|ret_f
 - [x] **Fama-MacBeth** with all KPIs jointly. Limited value: the 26 KPIs are highly correlated (E/P, EBIT/EV, ROA, margins all measure "profitable"), so the coefficients are unstable. Redo with one KPI per group in Phase 5.
 - [ ] Sanity check against Fama-French factors (Ken French's data library). Lower priority now that the analysis is KPI-focused.
 
-### Findings (2021–2025, US, ~450 companies per date)
-1. **Size was the strongest factor:** larger companies beat smaller ones (1-year IC 0.13, t ≈ 4.5; the smallest quintile ~9 pp below the median, the largest ~5 pp above). Strongest at the 2-year horizon. This was the era of mega-cap dominance, so it may not generalise.
-2. **Cheap on earnings beat expensive** (E/P, EBIT/EV, EBITDA/EV, FCF/P; IC ~0.09–0.11, t ≈ 2–3) and this **survives the size adjustment**. Much of the effect is "loss-making companies did badly": the lowest quintile is mostly loss-makers (~10 pp below median). Among profitable companies, the 2nd-cheapest quintile did best, not the very cheapest.
-3. **Profitability** (ROE, ROA, ROIC, margins) was positive (IC ~0.09–0.10) but weakens after the size adjustment (t ≈ 1.3–1.6): partly a "big, established company" effect.
-4. **Dividend yield** was a steady positive (IC 0.06, positive in 81% of quarters, very consistent at 2 years).
-5. **P/B (book yield) didn't matter at all.** The classic value measure was flat; earnings-based valuation is what worked.
-6. **Financial strength:** no clear benefit. A very high current/quick ratio was slightly *negative* (cash-rich but cash-burning companies, e.g. biotech). High net debt / EBITDA was mildly negative, clearer at 2 years.
-7. **Growth** (revenue, EBIT, EPS) weakly positive but with few dates (needs 8 quarters of history), so not conclusive. EPS growth was strongest at the 1-quarter horizon (earnings momentum).
-8. **Gross margin slightly negative**, probably a sector effect (energy has low gross margins and did very well in 2021–22). Needs the sector-neutral version (Phase 3b).
-9. **Stability:** almost every effect was 2–4× stronger in 2021–22 (rate shock: profitable/cheap beat speculative) than in 2023–25, but kept the same sign in both.
+### Findings (2021–2025, US, CSV snapshot, ~1,300–1,450 companies per date)
+1. **Earnings and profitability were the strongest KPIs:** EBIT/EV, E/P, EBITDA/EV, ROE, ROA, ROIC, operating margin all had a 1-year IC of ~0.10–0.12 (t ≈ 2.4–3.1), and all **survive the size adjustment** (IC ~0.07–0.11). Much of it is "loss-makers did badly": the ~21% of rows with negative EBIT landed ~11 pp below the median. Among profitable companies, the middle EBIT/EV quintiles did best (+5 pp), not the very cheapest (+3 pp).
+2. **Size:** IC 0.09 (t ≈ 2.8) at 1 year, 0.12 (t ≈ 4.5) at 2 years; strongest variable in the joint Fama-MacBeth regression. Smallest quintile ~6 pp below median, largest ~5 pp above.
+3. **Growth:** EBIT and EPS growth positive (IC ~0.11, t ≈ 2.8–3.3), and EPS growth was strongest at 1 quarter (earnings momentum). Revenue growth weaker (IC 0.05).
+4. **Dividend yield** steadily positive (IC 0.09, positive in 89% of quarters; 0.12 with a 100% hit rate at 2 years).
+5. **P/B (book yield)** weak on its own (IC 0.05, t ≈ 1.0), a bit stronger after the size adjustment (0.08, t ≈ 1.9).
+6. **Financial strength was *negative*:** high equity ratio (soliditet), quick ratio and current ratio all predicted *lower* returns (IC −0.07 to −0.09; stronger at 2 years). Net debt / equity was *positive* (0.11). Together: cash-rich companies without earnings (biotech, early-stage tech) did badly.
+7. **Gross margin negative** (IC −0.08, t ≈ −3.9; never positive at 2 years). Probably a sector effect (energy and other low-margin industries did well in 2021–22). Needs the sector-neutral version (Phase 3b).
+8. **Share issuance** negative (IC −0.08), concentrated in 2021–22.
+9. **Stability:** almost every effect was 2–4× stronger in 2021–22 (rate shock: profitable/cheap beat speculative) than in 2023–25, but kept the same sign in both. Size was the exception: about equally strong in both periods (0.09).
 
-**Caveats:** only 12–19 dates; 26 KPIs tested, so ~1 could reach t > 2 by chance; one market regime; free-tier coverage misses many large caps.
+**Changes vs the free-tier sample (~450 companies/date):** profitability now survives the size adjustment (it didn't before); equity ratio went from no effect to clearly negative; gross margin got more negative; size got weaker (IC 0.13 → 0.09).
+
+**Caveats:** 14–21 dates; 26 KPIs tested, so ~1 could reach t > 2 by chance; one market regime.
 
 ## Phase 5: ML models
 Built by `src/models.py` (`python -m src.models`) → `results/ml/*.csv`.
 
-- [x] **Validation:** walk-forward, expanding window, one test quarter at a time, 4-quarter embargo (train only on dates whose 1-year outcome was known). Min 6 training dates → 10 test quarters (2023-06 → 2025-09).
+- [x] **Validation:** walk-forward, expanding window, one test quarter at a time, 4-quarter embargo (train only on dates whose 1-year outcome was known). Min 6 training dates → 12 test quarters (2022-12 → 2025-09).
 - [x] **Features/target:** the 26 analysed KPIs as within-date percentile ranks; target = within-date rank of the 1-year return.
 - [x] **Models:** size only (benchmark), IC-weighted KPI composite (weights from training data only), Ridge, LightGBM (small, regularized). SHAP via LightGBM's built-in `pred_contrib`.
 - [x] **Evaluate on:** OOS IC (Newey-West t) and median excess return of top/bottom quintile.
@@ -123,23 +125,22 @@ Built by `src/models.py` (`python -m src.models`) → `results/ml/*.csv`.
 
 | Model | OOS IC | t (NW) | Q5 − Q1 (median, 1y) |
 |---|---|---|---|
-| Size only | 0.084 | 2.4 | 10.0 pp |
-| IC-weighted KPIs | 0.045 | 1.0 | 7.6 pp |
-| Ridge | 0.044 | 0.9 | 4.9 pp |
-| LightGBM | 0.040 | 1.4 | 3.3 pp |
+| Size only | 0.091 | 2.5 | 11.5 pp |
+| IC-weighted KPIs | 0.074 | 1.8 | 8.9 pp |
+| Ridge | 0.077 | 1.9 | 9.6 pp |
+| LightGBM | 0.082 | 2.5 | 10.3 pp |
 
-All models were good in 2023–24 (IC 0.06–0.20) and turned **negative in 2025**: what worked in 2021–22 (which dominates the training data) stopped working. With 10 test quarters and one regime change, the honest conclusion is that the KPI combinations did not add predictive power beyond size *in this sample*.
+All models were good from 2022-12 to 2024 (IC 0.05–0.21) and turned **negative in 2025**: what worked in 2021–22 (which dominates the training data) stopped working. With 12 test quarters and one regime change, the honest conclusion is that the KPI combinations did not add predictive power beyond size *in this sample*. (On the free tier the gap was larger: KPI models 0.04–0.05 vs size 0.08.)
 
-**What the model learned (SHAP shapes) is mostly "avoid" rules, not "buy the best" rules.** Most KPIs are flat across the good half and only penalise an extreme:
-- **Size:** threshold. The smallest ~30% (market cap below ~$1–1.5B) are clearly penalised; above that it's roughly flat with a slight tilt to the largest.
-- **Quick ratio (kassalikviditet):** inverted U. Below ~0.4 is bad, 0.6–1.6 is best, above ~3 is bad again (cash-rich, cash-burning companies).
-- **Net debt / equity:** big net cash relative to equity is bad (same cash-burner profile); moderate debt is fine; very high debt fades.
-- **P/B:** P/B above ~4–5 and negative equity are penalised; below that it's flat. (Flat IC in Phase 4, but a clear threshold here.)
-- **P/S:** above ~6–9 is penalised; below, flat.
-- **EBIT/EV, FCF/P:** negative EBIT/FCF is penalised; among profitable companies, being *cheaper* adds little.
-- **Revenue growth:** the top decile (> ~35% YoY) gets a bonus; shrinking slightly is mildly negative.
-- **Share change:** heavy share issuance gets a *positive* score, which contradicts the usual finding (dilution is bad). Likely spurious/interaction; don't trust.
-- **Gross margin:** noisy, no clear shape; likely sector effects.
+**What the model learned (SHAP shapes) is mostly "avoid" rules, not "buy the best" rules.** Top SHAP importance: market cap, net debt / equity, gross margin, P/B, dividend yield, quick ratio.
+- **Size:** penalty below ~$1.5B (smallest decile −3 pts), flat ~$2.5–10B, then a growing bonus for the largest (top decile, ~$80B, +4 pts).
+- **Net debt / equity:** large net cash (below about −0.4× equity) is clearly penalised; moderate to high debt gets a small bonus.
+- **Quick ratio (kassalikviditet):** inverted U. Below ~0.4 mildly bad, 0.6–2 best, above ~3 clearly bad (cash-rich, cash-burning companies).
+- **P/B:** a clean slope. Negative equity and P/B above ~5 are penalised, P/B below ~1.5 gets a bonus. (Changed: on the free tier it was flat below ~5.)
+- **P/S:** almost no effect. (Changed: the free tier showed a penalty above ~6–9.)
+- **EBIT/EV:** loss-makers penalised, profitable companies roughly flat; being *cheaper* adds little.
+- **Revenue growth:** flat or shrinking revenue penalised, above ~25% YoY gets a bonus.
+- **Gross margin:** low gross margins (~10–25%) get a clear bonus; likely sector effects.
 
 Importance is spread across correlated KPIs (E/P vs EBIT/EV vs EBITDA/EV) and favours KPIs with full coverage (balance-sheet ratios), so read the ranking loosely.
 
@@ -147,30 +148,33 @@ Importance is spread across correlated KPIs (E/P vs EBIT/EV vs EBITDA/EV) and fa
 Built by `src/backtest.py` (`python -m src.backtest`, after `src.models`) → `results/backtest/*.csv`.
 
 - [x] Quarterly formation from 2021-12-31, 1-year holding with 4 overlapping tranches, equal-weight, 0.25% one-way costs. Holding returns from daily prices (holdings keep earning even if their fundamentals stop updating; delisted stocks exit at their last price).
-- [x] Strategies: SPY; universe equal-weight; **a priori rules** (large caps = top 20% by market cap, cheapest 20% by EBIT/EV, Magic Formula); **in-sample rules from Phases 4–5** (quality screen: market cap ≥ $1.5B, EBIT > 0, FCF > 0, P/S ≤ 6, 0 < P/B ≤ 5, quick ratio 0.5–3; and the same without the size filter); **out-of-sample LightGBM** top 20% (from 2023-09).
+- [x] Strategies: SPY; universe equal-weight; **a priori rules** (large caps = top 20% by market cap, cheapest 20% by EBIT/EV, Magic Formula); **in-sample rules from Phases 4–5** (quality screen: market cap ≥ $1.5B, EBIT > 0, FCF > 0, P/S ≤ 6, 0 < P/B ≤ 5, quick ratio 0.5–3; and the same without the size filter); **out-of-sample LightGBM** top 20% (from 2023-03).
 - [x] Sub-periods: 2022, 2023–24, 2025–26. Robustness: quality screen with and without the size filter.
 
 ### Results (2022-Q1 → 2026-Q3, 19 quarters)
 | Strategy | CAGR | Volatility | Max drawdown | 2022 | 2023–24 | 2025–26 |
 |---|---|---|---|---|---|---|
-| SPY | 12.0% | 15.5% | −20.2% | −18.2% | +57.6% | +32.7% |
-| Universe, equal-weight | 8.9% | 18.3% | −20.0% | −21.6% | +38.7% | +38.0% |
-| Large caps (top 20%) | **14.6%** | 21.2% | −21.7% | −21.4% | +65.2% | +47.2% |
-| Cheapest 20% EBIT/EV | 6.5% | 17.3% | −21.7% | −23.5% | +38.9% | +26.7% |
-| Magic Formula | 8.7% | 18.5% | −19.4% | −23.4% | +45.0% | +33.6% |
-| Quality screen *(in-sample)* | 13.7% | 16.9% | **−15.7%** | **−10.4%** | +35.3% | **+51.5%** |
-| Quality screen, no size *(in-sample)* | 11.8% | 17.4% | −18.2% | −15.4% | +34.8% | +48.7% |
-| LightGBM top 20% *(OOS, 2023-09 →)* | 16.5%* | 13.6% | −8.0% | – | – | +34.8% |
+| SPY | **12.0%** | 15.5% | −20.2% | −18.2% | +57.6% | +32.7% |
+| Universe, equal-weight | 6.3% | 18.6% | −20.5% | −22.5% | +31.7% | +31.1% |
+| Large caps (top 20%) | 10.6% | 16.8% | −20.5% | −18.8% | +43.3% | **+38.9%** |
+| Cheapest 20% EBIT/EV | 7.1% | 15.1% | −18.4% | −10.3% | +32.1% | +17.1% |
+| Magic Formula | 8.5% | 14.7% | **−17.7%** | −11.5% | +36.2% | +22.1% |
+| Quality screen *(in-sample)* | 8.7% | **14.6%** | −18.5% | −8.1% | +30.9% | +23.8% |
+| Quality screen, no size *(in-sample)* | 8.4% | 15.4% | −18.4% | **−7.7%** | +28.7% | +23.6% |
+| LightGBM top 20% *(OOS, 2023-03 →)* | 14.1%* | 11.1% | −5.4% | – | +29.5% | +26.6% |
 
-\* Same window (2023-09 → 2026-09): SPY 19.6%, universe 17.1%, large caps 25.6%, quality screen 20.9%. LightGBM lagged them all.
+\* Same window (2023-03 → 2026-09): SPY 21.7%, large caps 20.2%, universe 15.7%, Magic Formula 14.5%, quality screen 13.7%. LightGBM lagged SPY, large caps and the universe.
 
 **Takeaways**
-1. **Size again:** large caps returned the most, and cap-weighted SPY beat the equal-weight universe. Consistent with Phases 4–5, and with 2022–26 being a mega-cap era.
-2. **The quality screen had the best risk profile:** close to large caps in return, much lower drawdown, and it lost only ~10% in 2022 vs ~18–22% for the others. But its thresholds were picked from this same data, so this is an upper bound, not a forecast. Without the size filter it still beat the universe (11.8% vs 8.9%), so it's not only a size effect.
-3. **Buying the very cheapest was the worst rule** (6.5%), and Magic Formula only matched the universe. Consistent with Phase 4: avoiding losses mattered more than buying the cheapest.
-4. **The OOS ML model did not add value** over simple rules or the index.
+1. **Nothing beat SPY.** Cap-weighted SPY was carried by a few mega-caps; even the largest 20% equal-weighted made less (10.6%).
+2. **Every rule beat the equal-weight universe** (6.3%) by 0.8–2.4 pp per year, with lower volatility. The value/quality rules lost 8–12% in 2022 vs 18–23% for SPY, large caps and the universe, then lagged in the 2025–26 rally.
+3. **The quality screen no longer stands out on return** (8.7%, about the same as Magic Formula). Its thresholds were chosen on the free-tier sample, so this is a partly out-of-sample check, and it mostly kept the downside protection, not the extra return.
+4. **Cheapest by EV/EBIT is no longer the worst rule** (7.1% vs 6.3% for the universe) but still the weakest of the screens.
+5. **The OOS ML model did not add value** over the index or simple rules.
 
-**Caveats:** 19 quarters, one regime; the quality screen is in-sample; the free-tier universe lacks many mega-caps that drove SPY; costs are a flat approximation.
+**Changes vs the free-tier sample:** large caps 14.6% → 10.6%, quality screen 13.7% → 8.7%, universe 8.9% → 6.3%. The free-tier universe was a smaller, more survivor-like set.
+
+**Caveats:** 19 quarters, one regime; the quality screen is partly in-sample; costs are a flat approximation.
 
 ## Phase 7: Summarize insights
 - [x] Write up the findings: which factors matter for 1-year returns, how strong, how stable, and where the classical analysis and ML agree or disagree. → [FINDINGS.md](FINDINGS.md)
@@ -182,7 +186,7 @@ Built by `src/backtest.py` (`python -m src.backtest`, after `src.models`) → `r
 ## Open decisions
 1. ~~**Goal**~~ — decided: fun/exploratory, focused on insight into long-term returns.
 2. ~~**Frequency**~~ — decided: quarterly, matching company reporting.
-3. ~~**Universe / data source**~~ — decided: free SimFin fundamentals (~1,100–1,300 companies/year, 2021–2025) + yfinance prices.
+3. ~~**Universe / data source**~~ — decided: SimFin bulk CSV snapshot (~3,650 companies, reports 2020-07 → 2025-05) + yfinance prices. Replaced the free tier on 2026-12-11.
 4. **Longer history later?** If results look interesting, SimFin's paid tier (back to ~2000) would allow testing whether factors hold across several market cycles.
 5. **Markets:** US only, or Swedish/European stocks later? SimFin's coverage outside the US is limited.
 

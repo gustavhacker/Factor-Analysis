@@ -21,7 +21,7 @@ from src.config import PROCESSED_DIR
 from src.prices import load_daily_prices
 from src.simfin_data import load_table
 
-FIRST_DATE = "2021-03-31"
+FIRST_DATE = "2020-09-30"  # first reports in the CSV snapshot are published ~2020-08
 PUBLISH_LAG_DAYS = 3          # treat a report as known 3 days after its publish date
 MAX_STALENESS_DAYS = 270      # ignore fundamentals whose period ended > ~9 months earlier
 MIN_MARKET_CAP = 300e6
@@ -85,13 +85,15 @@ def quarter_ends(last_price_date: pd.Timestamp) -> pd.DatetimeIndex:
 
 
 def _asof_lookup(daily: pd.DataFrame, dates: pd.DataFrame, value: str,
-                 out: str, tolerance_days: int = 10) -> pd.DataFrame:
-    """For each (Ticker, Date) in `dates`, take the last `value` on or before Date."""
+                 out: str, tolerance_days: int = 10,
+                 direction: str = "backward") -> pd.DataFrame:
+    """For each (Ticker, Date) in `dates`, take the last `value` on or before
+    Date (or the nearest one, with direction='nearest')."""
     left = dates.sort_values("Date")
     right = daily[["Ticker", "Date", value]].dropna().sort_values("Date")
     m = pd.merge_asof(left, right.rename(columns={value: out, "Date": f"{out}_date"}),
                       left_on="Date", right_on=f"{out}_date", by="Ticker",
-                      tolerance=pd.Timedelta(days=tolerance_days))
+                      tolerance=pd.Timedelta(days=tolerance_days), direction=direction)
     return m
 
 
@@ -132,12 +134,15 @@ def build_price_frame(tickers: list[str]) -> tuple[pd.DataFrame, pd.Timestamp]:
         out.loc[horizon_end > last_date, f"{col}_delisted"] = False
         out = out.drop(columns=["p_fut", "last_px_date"])
 
-    # Market cap: SimFin Close x Shares Outstanding at the closest date <= t,
-    # scaled by the adjusted price change since then (covers dates after
-    # SimFin's last price and cancels splits, since both are on one basis).
+    # Market cap: SimFin Close x Shares Outstanding at the nearest date
+    # (SimFin prices cover 2021-01 -> 2025-12), scaled by the adjusted price
+    # change between that date and t. Covers dates before and after SimFin's
+    # price range and cancels splits, since both are on one basis.
+    # Pure price scaling ignores share issuance/buybacks in between: fine for
+    # a few quarters, which is all the gap ever is here.
     sp = load_table("shareprices")
     sp = sp[sp.Ticker.isin(tickers)].assign(mcap=lambda d: d["Close"] * d["Shares Outstanding"])
-    mc = _asof_lookup(sp, grid, "mcap", "mcap_sf", tolerance_days=400)
+    mc = _asof_lookup(sp, grid, "mcap", "mcap_sf", tolerance_days=400, direction="nearest")
     out = out.merge(mc, on=["Date", "Ticker"], how="left")
     ref = _asof_lookup(prices, mc[["Ticker", "mcap_sf_date"]].dropna()
                        .rename(columns={"mcap_sf_date": "Date"}).drop_duplicates(),
